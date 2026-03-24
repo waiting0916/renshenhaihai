@@ -1,0 +1,913 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>人生海海</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    :root { --dur: 0.65s; }
+
+    html, body { width: 100%; height: 100%; overflow: hidden;
+      font-family: 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif; }
+
+    #app { position: fixed; inset: 0; overflow: hidden; }
+
+    #bg-canvas { position: fixed; inset: 0; z-index: 0; }
+    #flip-canvas { position: fixed; inset: 0; z-index: 100; pointer-events: none; }
+
+    .screen {
+      position: absolute; inset: 0;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      z-index: 10; padding: 28px 22px;
+      transition: opacity var(--dur) ease, transform var(--dur) cubic-bezier(.4,0,.2,1);
+    }
+    .screen.hidden { opacity: 0; pointer-events: none; transform: translateY(16px); }
+
+    /* ─── INTRO ─── */
+    #screen-intro { text-align: center; }
+    .intro-badge { font-size: 10px; letter-spacing: 4px; color: rgba(255,255,255,0.28); margin-bottom: 20px; }
+    .intro-title {
+      font-size: 56px; font-weight: 800; letter-spacing: 10px; margin-bottom: 5px;
+      background: linear-gradient(135deg, rgba(255,255,255,0.65) 0%, #fff 50%, rgba(255,255,255,0.65) 100%);
+      background-size: 200%;
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+      animation: shine 3.5s linear infinite;
+    }
+    @keyframes shine { 0%{background-position:200% center} 100%{background-position:-200% center} }
+    .intro-en { font-size: 10px; letter-spacing: 4px; color: rgba(255,255,255,0.2); margin-bottom: 28px; }
+
+    .intro-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; width:100%; max-width:300px; margin-bottom: 28px; }
+    .grid-card {
+      background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.1);
+      border-radius: 14px; padding: 12px 10px; backdrop-filter: blur(16px);
+      transition: transform 0.3s ease, background 0.3s;
+    }
+    .grid-card:hover { background: rgba(255,255,255,0.1); transform: translateY(-2px); }
+    .gc-svg { width: 44px; height: 44px; margin-bottom: 6px; }
+    .gc-name { font-size: 12px; font-weight: 600; color: rgba(255,255,255,0.82); letter-spacing: 1px; }
+    .gc-tag { font-size: 10px; color: rgba(255,255,255,0.3); margin-top: 2px; }
+
+    .btn-start {
+      width: 100%; max-width: 270px; padding: 15px;
+      border: 1px solid rgba(255,255,255,0.22); border-radius: 50px;
+      background: rgba(255,255,255,0.1); color: #fff;
+      font-size: 14px; font-weight: 600; letter-spacing: 4px; cursor: pointer;
+      backdrop-filter: blur(16px); transition: all 0.3s ease;
+      overflow: hidden; position: relative;
+    }
+    .btn-start::after {
+      content: ''; position: absolute; inset: 0;
+      background: linear-gradient(90deg, transparent, rgba(255,255,255,0.1), transparent);
+      transform: translateX(-100%); transition: transform 0.5s;
+    }
+    .btn-start:hover { background: rgba(255,255,255,0.18); transform: translateY(-1px); box-shadow: 0 8px 30px rgba(0,0,0,0.25); }
+    .btn-start:hover::after { transform: translateX(100%); }
+
+    /* ─── QUIZ ─── */
+    #screen-quiz { overflow-y: auto; justify-content: flex-start; padding-top: 0; -webkit-overflow-scrolling: touch; }
+    .quiz-inner { width:100%; max-width: 380px; margin: 0 auto; padding: 22px 0 44px; }
+
+    .prog-wrap { height: 2px; background: rgba(255,255,255,0.08); border-radius: 2px; margin-bottom: 26px; overflow: hidden; }
+    .prog-fill { height: 100%; background: rgba(255,255,255,0.55); border-radius: 2px; transition: width 0.6s cubic-bezier(.4,0,.2,1); }
+
+    .quiz-meta { display: flex; justify-content: space-between; align-items: center; margin-bottom: 18px; }
+    .q-num { font-size: 10px; letter-spacing: 3px; color: rgba(255,255,255,0.3); }
+    .q-count { font-size: 10px; letter-spacing: 1px; color: rgba(255,255,255,0.2); }
+
+    .quiz-visual { height: 80px; width: 100%; position: relative; margin-bottom: 20px; overflow: hidden; border-radius: 12px; }
+    .vis-orb { position: absolute; border-radius: 50%; filter: blur(28px); animation: orbDrift 8s ease-in-out infinite; }
+    @keyframes orbDrift {
+      0%,100% { transform: translate(0,0) scale(1); }
+      33% { transform: translate(15px,-10px) scale(1.1); }
+      66% { transform: translate(-10px,8px) scale(0.95); }
+    }
+
+    .q-hint { font-size: 10px; letter-spacing: 1.5px; color: rgba(255,255,255,0.22); margin-bottom: 9px; }
+    .q-text { font-size: 15.5px; font-weight: 500; line-height: 1.78; color: rgba(255,255,255,0.88); margin-bottom: 22px; letter-spacing: 0.3px; }
+
+    .options-wrap { display: flex; flex-direction: column; gap: 9px; }
+    .opt-btn {
+      width: 100%; padding: 13px 15px;
+      background: rgba(255,255,255,0.055); border: 1px solid rgba(255,255,255,0.09);
+      border-radius: 13px; text-align: left; cursor: pointer;
+      color: rgba(255,255,255,0.72); font-size: 13px; line-height: 1.6; letter-spacing: 0.2px;
+      transition: all 0.28s ease; position: relative; overflow: hidden;
+    }
+    .opt-btn::before {
+      content: ''; position: absolute; inset: 0;
+      background: linear-gradient(135deg, rgba(255,255,255,0.07) 0%, transparent 55%);
+      opacity: 0; transition: opacity 0.3s;
+    }
+    .opt-btn:hover { background: rgba(255,255,255,0.11); border-color: rgba(255,255,255,0.2); color: rgba(255,255,255,0.92); transform: translateX(4px); }
+    .opt-btn:hover::before { opacity: 1; }
+    .opt-btn.selected { background: rgba(255,255,255,0.16); border-color: rgba(255,255,255,0.4); color: #fff; transform: translateX(0); }
+    .opt-btn.selected::before { opacity: 1; }
+
+    .opt-key {
+      display: inline-flex; align-items: center; justify-content: center;
+      width: 19px; height: 19px; border-radius: 50%;
+      background: rgba(255,255,255,0.1); font-size: 9px; font-weight: 700;
+      color: rgba(255,255,255,0.5); margin-right: 9px; vertical-align: middle; flex-shrink: 0;
+      transition: all 0.3s;
+    }
+    .opt-btn.selected .opt-key { background: rgba(255,255,255,0.88); color: #333; }
+    .opt-tag { display: block; font-size: 9.5px; letter-spacing: 1px; color: rgba(255,255,255,0.22); margin-top: 4px; padding-left: 28px; }
+
+    /* ─── LOADING ─── */
+    #screen-loading { text-align: center; }
+    .load-orb {
+      width: 72px; height: 72px; border-radius: 50%;
+      border: 1px solid rgba(255,255,255,0.15); background: rgba(255,255,255,0.06);
+      display: flex; align-items: center; justify-content: center; margin: 0 auto 22px;
+      animation: loadPulse 2s ease-in-out infinite;
+    }
+    @keyframes loadPulse {
+      0%,100% { transform:scale(1); box-shadow: 0 0 0 0 rgba(255,255,255,0.08); }
+      50% { transform:scale(1.06); box-shadow: 0 0 0 14px rgba(255,255,255,0); }
+    }
+    .load-core { width:36px; height:36px; border-radius:50%; background:rgba(255,255,255,0.12); animation: loadSpin 3s linear infinite; }
+    @keyframes loadSpin { 0%{transform:scale(.8)rotate(0)} 50%{transform:scale(1.1)rotate(180deg)} 100%{transform:scale(.8)rotate(360deg)} }
+    .load-title { font-size: 15px; font-weight: 600; color: rgba(255,255,255,0.75); letter-spacing: 2px; margin-bottom: 7px; }
+    .load-sub { font-size: 11px; letter-spacing: 2px; color: rgba(255,255,255,0.28); }
+
+    /* ─── RESULT ─── */
+    #screen-result { overflow-y: auto; justify-content: flex-start; -webkit-overflow-scrolling: touch; }
+    .res-inner { width:100%; max-width:380px; margin:0 auto; padding: 32px 0 52px; }
+
+    .res-label { font-size: 10px; letter-spacing: 3px; color: rgba(255,255,255,0.28); text-align:center; margin-bottom: 10px; }
+    .res-type { font-size: 26px; font-weight: 700; color: #fff; text-align:center; letter-spacing: 2px; margin-bottom: 5px; }
+    .res-tagline { font-size: 11px; color: rgba(255,255,255,0.35); text-align:center; letter-spacing: 2px; margin-bottom: 22px; }
+
+    /* 插画卡片 */
+    .res-card {
+      width: 100%; border-radius: 20px; overflow: hidden;
+      margin-bottom: 18px; position: relative;
+    }
+    .res-card-inner {
+      width: 100%; padding-top: 62%;
+      position: relative;
+    }
+    .res-card-bg { position:absolute; inset:0; }
+    .res-card-svg {
+      position: absolute; inset: 0;
+      display: flex; align-items: center; justify-content: center;
+      animation: resFloat 5s ease-in-out infinite;
+    }
+    .res-card-svg svg { width: 85%; height: 85%; }
+    @keyframes resFloat { 0%,100%{transform:translateY(0)} 50%{transform:translateY(-6px)} }
+    .res-card-overlay {
+      position: absolute; inset: 0;
+      background: linear-gradient(to bottom, transparent 50%, rgba(0,0,0,0.18) 100%);
+    }
+
+    .res-traits { display:flex; flex-wrap:wrap; gap:7px; margin-bottom:18px; }
+    .res-trait { padding:5px 13px; background:rgba(255,255,255,0.07); border:1px solid rgba(255,255,255,0.1); border-radius:50px; font-size:10.5px; color:rgba(255,255,255,0.55); letter-spacing:1px; }
+
+    .res-desc { font-size:13.5px; line-height:1.9; color:rgba(255,255,255,0.6); margin-bottom:18px; letter-spacing:0.3px; }
+
+    .res-quote { padding:16px 18px; background:rgba(255,255,255,0.05); border-left:2px solid rgba(255,255,255,0.28); border-radius:0 10px 10px 0; margin-bottom:30px; }
+    .res-quote p { font-size:13.5px; color:rgba(255,255,255,0.65); line-height:1.7; font-style:italic; letter-spacing:0.5px; }
+
+    .res-footer { text-align:center; }
+    .res-footer-t { font-size:20px; font-weight:700; color:rgba(255,255,255,0.8); letter-spacing:3px; line-height:1.5; margin-bottom:4px; }
+    .res-footer-s { font-size:10px; color:rgba(255,255,255,0.18); letter-spacing:3px; margin-bottom:22px; }
+    .btn-restart {
+      padding:13px 36px; background:rgba(255,255,255,0.08); border:1px solid rgba(255,255,255,0.18); border-radius:50px;
+      color:rgba(255,255,255,0.65); font-size:12px; letter-spacing:2px; cursor:pointer; transition:all 0.3s; backdrop-filter:blur(12px);
+    }
+    .btn-restart:hover { background:rgba(255,255,255,0.16); color:#fff; border-color:rgba(255,255,255,0.32); }
+
+    /* 音频按钮 */
+    .audio-btn {
+      position:fixed; top:16px; right:16px; z-index:200;
+      width:34px; height:34px; border-radius:50%;
+      background:rgba(255,255,255,0.08); border:1px solid rgba(255,255,255,0.1);
+      display:flex; align-items:center; justify-content:center; cursor:pointer;
+      backdrop-filter:blur(12px); transition:all 0.3s;
+    }
+    .audio-btn:hover { background:rgba(255,255,255,0.14); }
+    .audio-btn svg { width:15px; height:15px; fill:rgba(255,255,255,0.4); transition:fill 0.3s; }
+    .audio-btn.on svg { fill:rgba(255,255,255,0.8); }
+
+    @keyframes ripple { 0%{transform:scale(0);opacity:.35} 100%{transform:scale(3);opacity:0} }
+    .ripple-el { position:absolute; border-radius:50%; background:rgba(255,255,255,0.18); width:56px; height:56px; margin:-28px 0 0 -28px; pointer-events:none; animation:ripple 0.55s ease-out forwards; }
+
+    /* 开场小插画 */
+    .intro-illus { width: 100%; max-width: 300px; height: 90px; margin-bottom: 20px; position: relative; }
+    .intro-illus svg { width: 100%; height: 100%; }
+  </style>
+</head>
+<body>
+<div id="app">
+  <canvas id="bg-canvas"></canvas>
+  <canvas id="flip-canvas"></canvas>
+
+  <div class="audio-btn" id="audio-btn" onclick="toggleAudio()">
+    <svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02z"/></svg>
+  </div>
+
+  <!-- INTRO -->
+  <div class="screen" id="screen-intro">
+    <div class="intro-badge">✦ LIFE VOYAGE ✦</div>
+    <div class="intro-title">人生海海</div>
+    <div class="intro-en">SEA OF LIFE · A SOUL VOYAGE</div>
+
+    <!-- 开场波浪小插画 -->
+    <div class="intro-illus">
+      <svg viewBox="0 0 300 90" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <!-- 月亮 -->
+        <circle cx="240" cy="22" r="14" fill="rgba(255,240,200,0.15)" stroke="rgba(255,240,200,0.3)" stroke-width="1"/>
+        <circle cx="246" cy="18" r="10" fill="rgba(15,25,55,0.9)"/>
+        <!-- 星星 -->
+        <circle cx="60" cy="15" r="1.2" fill="rgba(255,255,255,0.6)"/>
+        <circle cx="120" cy="8" r="0.8" fill="rgba(255,255,255,0.45)"/>
+        <circle cx="180" cy="20" r="1" fill="rgba(255,255,255,0.5)"/>
+        <circle cx="30" cy="28" r="0.7" fill="rgba(255,255,255,0.35)"/>
+        <circle cx="270" cy="38" r="0.9" fill="rgba(255,255,255,0.4)"/>
+        <!-- 远山 -->
+        <path d="M0 65 L45 35 L90 55 L135 30 L180 50 L220 28 L265 48 L300 40 L300 90 L0 90Z" fill="rgba(255,255,255,0.04)"/>
+        <path d="M0 72 L30 52 L70 65 L110 45 L155 60 L195 42 L240 58 L280 46 L300 55 L300 90 L0 90Z" fill="rgba(255,255,255,0.05)"/>
+        <!-- 海浪1 -->
+        <path d="M0 76 Q18 70 36 76 Q54 82 72 76 Q90 70 108 76 Q126 82 144 76 Q162 70 180 76 Q198 82 216 76 Q234 70 252 76 Q270 82 300 76 L300 90 L0 90Z"
+          fill="rgba(255,255,255,0.07)"/>
+        <!-- 海浪2 -->
+        <path d="M0 82 Q22 77 44 82 Q66 87 88 82 Q110 77 132 82 Q154 87 176 82 Q198 77 220 82 Q242 87 264 82 Q282 77 300 82 L300 90 L0 90Z"
+          fill="rgba(255,255,255,0.1)"/>
+        <!-- 小帆船 -->
+        <g transform="translate(138,42)">
+          <path d="M12 28 L12 4 L26 28Z" fill="rgba(255,255,255,0.55)"/>
+          <path d="M12 28 L12 8 L0 28Z" fill="rgba(255,255,255,0.35)"/>
+          <rect x="4" y="27" width="16" height="4" rx="2" fill="rgba(255,255,255,0.4)"/>
+          <line x1="12" y1="3" x2="12" y2="31" stroke="rgba(255,255,255,0.5)" stroke-width="1"/>
+        </g>
+      </svg>
+    </div>
+
+    <div class="intro-grid">
+      <div class="grid-card">
+        <svg class="gc-svg" viewBox="0 0 44 44" fill="none">
+          <!-- 海边小屋 -->
+          <rect x="10" y="22" width="24" height="16" rx="1.5" fill="rgba(120,200,160,0.35)" stroke="rgba(120,200,160,0.6)" stroke-width="1"/>
+          <path d="M7 23 L22 12 L37 23Z" fill="rgba(100,180,140,0.5)" stroke="rgba(120,200,160,0.7)" stroke-width="1"/>
+          <rect x="18" y="29" width="8" height="9" rx="1" fill="rgba(80,140,110,0.7)"/>
+          <rect x="12" y="25" width="5" height="5" rx="0.5" fill="rgba(180,240,200,0.3)" stroke="rgba(120,200,160,0.4)" stroke-width="0.5"/>
+          <circle cx="33" cy="16" r="4" fill="rgba(255,230,150,0.2)" stroke="rgba(255,230,150,0.4)" stroke-width="0.7"/>
+          <path d="M5 36 Q11 33 17 36 Q23 39 29 36 Q35 33 39 36" stroke="rgba(100,180,200,0.5)" stroke-width="1.2" fill="none"/>
+        </svg>
+        <div class="gc-name">海边摆渡人</div>
+        <div class="gc-tag">松弛 · 烟火气</div>
+      </div>
+      <div class="grid-card">
+        <svg class="gc-svg" viewBox="0 0 44 44" fill="none">
+          <!-- 城市楼群 -->
+          <rect x="6" y="18" width="7" height="20" rx="1" fill="rgba(100,150,220,0.35)" stroke="rgba(100,150,220,0.5)" stroke-width="0.8"/>
+          <rect x="15" y="12" width="8" height="26" rx="1" fill="rgba(120,170,240,0.4)" stroke="rgba(120,170,240,0.6)" stroke-width="0.8"/>
+          <rect x="25" y="8" width="9" height="30" rx="1" fill="rgba(140,190,255,0.45)" stroke="rgba(140,190,255,0.65)" stroke-width="0.8"/>
+          <rect x="36" y="16" width="6" height="22" rx="1" fill="rgba(100,150,220,0.3)" stroke="rgba(100,150,220,0.5)" stroke-width="0.8"/>
+          <!-- 窗格 -->
+          <rect x="17" y="15" width="2" height="2" rx="0.3" fill="rgba(255,240,180,0.6)"/>
+          <rect x="21" y="15" width="2" height="2" rx="0.3" fill="rgba(255,240,180,0.4)"/>
+          <rect x="17" y="20" width="2" height="2" rx="0.3" fill="rgba(255,240,180,0.5)"/>
+          <rect x="27" y="12" width="2" height="2" rx="0.3" fill="rgba(255,240,180,0.7)"/>
+          <rect x="31" y="12" width="2" height="2" rx="0.3" fill="rgba(255,240,180,0.4)"/>
+          <rect x="27" y="17" width="2" height="2" rx="0.3" fill="rgba(255,240,180,0.5)"/>
+          <!-- 地平线 -->
+          <line x1="4" y1="38" x2="40" y2="38" stroke="rgba(100,150,220,0.3)" stroke-width="0.8"/>
+        </svg>
+        <div class="gc-name">数字弄潮儿</div>
+        <div class="gc-tag">掌控 · 秩序感</div>
+      </div>
+      <div class="grid-card">
+        <svg class="gc-svg" viewBox="0 0 44 44" fill="none">
+          <!-- 向日葵+播种 -->
+          <circle cx="22" cy="17" r="6" fill="rgba(255,200,60,0.4)" stroke="rgba(255,200,60,0.65)" stroke-width="1"/>
+          <circle cx="22" cy="17" r="3" fill="rgba(200,130,40,0.6)"/>
+          <!-- 花瓣 -->
+          <ellipse cx="22" cy="9" rx="2" ry="3.5" fill="rgba(255,210,70,0.5)" transform="rotate(0,22,17)"/>
+          <ellipse cx="22" cy="9" rx="2" ry="3.5" fill="rgba(255,210,70,0.45)" transform="rotate(45,22,17)"/>
+          <ellipse cx="22" cy="9" rx="2" ry="3.5" fill="rgba(255,210,70,0.45)" transform="rotate(90,22,17)"/>
+          <ellipse cx="22" cy="9" rx="2" ry="3.5" fill="rgba(255,210,70,0.45)" transform="rotate(135,22,17)"/>
+          <ellipse cx="22" cy="9" rx="2" ry="3.5" fill="rgba(255,210,70,0.4)" transform="rotate(180,22,17)"/>
+          <ellipse cx="22" cy="9" rx="2" ry="3.5" fill="rgba(255,210,70,0.4)" transform="rotate(225,22,17)"/>
+          <ellipse cx="22" cy="9" rx="2" ry="3.5" fill="rgba(255,210,70,0.4)" transform="rotate(270,22,17)"/>
+          <ellipse cx="22" cy="9" rx="2" ry="3.5" fill="rgba(255,210,70,0.4)" transform="rotate(315,22,17)"/>
+          <!-- 茎 -->
+          <line x1="22" y1="23" x2="22" y2="38" stroke="rgba(100,160,80,0.6)" stroke-width="1.5"/>
+          <!-- 叶子 -->
+          <path d="M22 30 Q16 27 14 31 Q18 34 22 30Z" fill="rgba(100,180,80,0.45)"/>
+          <!-- 小种子 -->
+          <circle cx="12" cy="36" r="1.5" fill="rgba(255,200,60,0.5)"/>
+          <circle cx="32" cy="34" r="1.2" fill="rgba(255,200,60,0.4)"/>
+          <circle cx="8" cy="40" r="1" fill="rgba(255,200,60,0.35)"/>
+        </svg>
+        <div class="gc-name">播种的人</div>
+        <div class="gc-tag">利他 · 生命厚度</div>
+      </div>
+      <div class="grid-card">
+        <svg class="gc-svg" viewBox="0 0 44 44" fill="none">
+          <!-- 地球+旅途 -->
+          <circle cx="22" cy="22" r="14" fill="rgba(80,140,200,0.2)" stroke="rgba(80,160,220,0.45)" stroke-width="1"/>
+          <!-- 大陆 -->
+          <path d="M14 16 Q18 13 22 16 Q26 19 24 22 Q22 25 18 23 Q14 21 14 16Z" fill="rgba(100,180,120,0.45)"/>
+          <path d="M26 24 Q30 22 32 26 Q31 30 28 29 Q25 28 26 24Z" fill="rgba(100,180,120,0.4)"/>
+          <!-- 纬线 -->
+          <ellipse cx="22" cy="22" rx="14" ry="6" stroke="rgba(80,160,220,0.2)" stroke-width="0.6" fill="none"/>
+          <!-- 飞机 -->
+          <g transform="translate(28,11) rotate(35)">
+            <path d="M0 3 L6 0 L6 2 L2 3 L6 5 L6 6Z" fill="rgba(255,255,255,0.65)"/>
+          </g>
+          <!-- 虚线航迹 -->
+          <path d="M10 30 Q18 20 34 14" stroke="rgba(255,255,255,0.2)" stroke-width="0.8" stroke-dasharray="2,2" fill="none"/>
+        </svg>
+        <div class="gc-name">永恒旅人</div>
+        <div class="gc-tag">自由 · 旷野精神</div>
+      </div>
+    </div>
+    <button class="btn-start" onclick="startGame()">启 航 ›</button>
+  </div>
+
+  <!--  QUIZ -->
+  <div class="screen hidden" id="screen-quiz">
+    <div class="quiz-inner">
+      <div class="prog-wrap"><div class="prog-fill" id="prog-fill"></div></div>
+      <div class="quiz-meta">
+        <span class="q-num" id="q-num">CHAPTER 01</span>
+        <span class="q-count" id="q-count">1 / 4</span>
+      </div>
+      <div class="quiz-visual" id="quiz-visual"></div>
+      <div class="q-hint" id="q-hint"></div>
+      <div class="q-text" id="q-text"></div>
+      <div class="options-wrap" id="options-wrap"></div>
+    </div>
+  </div>
+
+  <!-- LOADING -->
+  <div class="screen hidden" id="screen-loading">
+    <div class="load-orb"><div class="load-core"></div></div>
+    <div class="load-title">正在测算你的人生海海</div>
+    <div class="load-sub">海浪声响起时，答案便浮现了</div>
+  </div>
+
+  <!-- RESULT -->
+  <div class="screen hidden" id="screen-result">
+    <div class="res-inner" id="res-inner"></div>
+  </div>
+</div>
+
+<script>
+/* ── 配色主题 ── */
+const themes = [
+  { bg:['#0c1120','#172240','#080d1e'], orbs:['rgba(70,110,200,0.4)','rgba(40,80,180,0.25)','rgba(100,150,255,0.2)'] },
+  { bg:['#091510','#162a18','#051008'], orbs:['rgba(50,150,90,0.38)','rgba(30,110,70,0.22)','rgba(80,190,120,0.2)'] },
+  { bg:['#160c18','#271030','#100814'], orbs:['rgba(170,70,140,0.35)','rgba(130,50,120,0.22)','rgba(210,110,180,0.2)'] },
+  { bg:['#181005','#2a1c08','#120c02'], orbs:['rgba(200,145,50,0.38)','rgba(170,110,30,0.22)','rgba(240,175,70,0.2)'] },
+  { bg:['#080812','#12121e','#050508'], orbs:['rgba(150,150,220,0.28)','rgba(100,100,180,0.2)','rgba(190,190,255,0.15)'] },
+];
+
+/* ── 结果 SVG 插画 ── */
+const resultIllus = {
+  solo: `<svg viewBox="0 0 280 160" fill="none" xmlns="http://www.w3.org/2000/svg">
+    <!-- 渐变底色 -->
+    <defs>
+      <linearGradient id="sg1" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#1a4a32"/>
+        <stop offset="100%" stop-color="#0d2a1e"/>
+      </linearGradient>
+      <linearGradient id="sg2" x1="0" y1="0" x2="1" y2="0">
+        <stop offset="0%" stop-color="rgba(80,180,140,0.15)"/>
+        <stop offset="100%" stop-color="transparent"/>
+      </linearGradient>
+    </defs>
+    <rect width="280" height="160" fill="url(#sg1)"/>
+    <rect width="280" height="160" fill="url(#sg2)"/>
+    <!-- 月亮 -->
+    <circle cx="240" cy="30" r="18" fill="rgba(255,240,200,0.15)" stroke="rgba(255,240,200,0.3)" stroke-width="1"/>
+    <circle cx="247" cy="25" r="13" fill="#1a3a28"/>
+    <!-- 星星 -->
+    <circle cx="30" cy="20" r="1.2" fill="rgba(255,255,255,0.5)"/>
+    <circle cx="80" cy="12" r="0.9" fill="rgba(255,255,255,0.4)"/>
+    <circle cx="155" cy="18" r="1" fill="rgba(255,255,255,0.45)"/>
+    <circle cx="200" cy="8" r="0.8" fill="rgba(255,255,255,0.35)"/>
+    <!-- 远山剪影 -->
+    <path d="M0 90 L40 62 L80 78 L120 55 L165 72 L210 50 L255 68 L280 58 L280 160 L0 160Z" fill="rgba(0,0,0,0.25)"/>
+    <!-- 小屋主体 -->
+    <g transform="translate(95,65)">
+      <!-- 屋身 -->
+      <rect x="0" y="28" width="50" height="38" rx="2" fill="rgba(60,120,90,0.7)" stroke="rgba(80,160,120,0.5)" stroke-width="1"/>
+      <!-- 屋顶 -->
+      <path d="M-5 30 L25 10 L55 30Z" fill="rgba(50,100,75,0.8)" stroke="rgba(80,160,120,0.5)" stroke-width="1"/>
+      <!-- 门 -->
+      <rect x="19" y="44" width="12" height="22" rx="2" fill="rgba(40,80,60,0.9)"/>
+      <circle cx="29" cy="55" r="1.2" fill="rgba(200,180,140,0.7)"/>
+      <!-- 窗 -->
+      <rect x="4" y="36" width="11" height="10" rx="1" fill="rgba(200,230,255,0.15)" stroke="rgba(80,160,120,0.4)" stroke-width="0.7"/>
+      <rect x="35" y="36" width="11" height="10" rx="1" fill="rgba(200,230,255,0.2)" stroke="rgba(80,160,120,0.4)" stroke-width="0.7"/>
+      <!-- 烟囱 -->
+      <rect x="34" y="12" width="6" height="14" rx="1" fill="rgba(50,100,75,0.8)"/>
+      <!-- 烟 -->
+      <path d="M37 11 Q34 6 37 2 Q40 -2 37 -6" stroke="rgba(255,255,255,0.2)" stroke-width="1.5" fill="none" stroke-linecap="round"/>
+      <!-- 院子围栏 -->
+      <line x1="-12" y1="66" x2="-12" y2="56" stroke="rgba(80,160,120,0.4)" stroke-width="1.2"/>
+      <line x1="-7" y1="66" x2="-7" y2="56" stroke="rgba(80,160,120,0.4)" stroke-width="1.2"/>
+      <line x1="-2" y1="66" x2="-2" y2="56" stroke="rgba(80,160,120,0.4)" stroke-width="1.2"/>
+      <line x1="-14" y1="59" x2="0" y2="59" stroke="rgba(80,160,120,0.4)" stroke-width="0.8"/>
+    </g>
+    <!-- 海浪 -->
+    <path d="M0 130 Q20 123 40 130 Q60 137 80 130 Q100 123 120 130 Q140 137 160 130 Q180 123 200 130 Q220 137 240 130 Q260 123 280 130 L280 160 L0 160Z" fill="rgba(80,180,160,0.18)"/>
+    <path d="M0 140 Q25 135 50 140 Q75 145 100 140 Q125 135 150 140 Q175 145 200 140 Q225 135 250 140 Q265 136 280 140 L280 160 L0 160Z" fill="rgba(80,180,160,0.25)"/>
+    <!-- 小船 -->
+    <g transform="translate(30,120)">
+      <path d="M0 8 Q10 4 20 8 L18 14 L2 14Z" fill="rgba(200,160,100,0.6)" stroke="rgba(200,160,100,0.5)" stroke-width="0.7"/>
+      <line x1="10" y1="14" x2="10" y2="2" stroke="rgba(200,160,100,0.5)" stroke-width="0.8"/>
+      <path d="M10 2 L10 10 L17 7Z" fill="rgba(255,255,255,0.35)"/>
+    </g>
+    <!-- 灯塔 -->
+    <g transform="translate(220,75)">
+      <rect x="0" y="0" width="10" height="40" rx="1" fill="rgba(255,255,255,0.15)" stroke="rgba(255,255,255,0.25)" stroke-width="0.7"/>
+      <rect x="-3" y="0" width="16" height="7" rx="1" fill="rgba(255,200,80,0.3)" stroke="rgba(255,200,80,0.5)" stroke-width="0.7"/>
+      <circle cx="5" cy="3" r="2" fill="rgba(255,220,100,0.6)"/>
+    </g>
+  </svg>`,
+
+  ceo: `<svg viewBox="0 0 280 160" fill="none" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <linearGradient id="cg1" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#0d1f38"/>
+        <stop offset="100%" stop-color="#070f20"/>
+      </linearGradient>
+    </defs>
+    <rect width="280" height="160" fill="url(#cg1)"/>
+    <!-- 城市天际线 -->
+    <rect x="0" y="80" width="25" height="80" fill="rgba(60,100,180,0.3)" stroke="rgba(80,130,200,0.35)" stroke-width="0.7"/>
+    <rect x="27" y="60" width="22" height="100" fill="rgba(70,110,190,0.35)" stroke="rgba(90,140,210,0.4)" stroke-width="0.7"/>
+    <rect x="52" y="45" width="18" height="115" fill="rgba(80,130,210,0.4)" stroke="rgba(100,160,230,0.45)" stroke-width="0.7"/>
+    <rect x="73" y="70" width="15" height="90" fill="rgba(60,100,180,0.3)" stroke="rgba(80,130,200,0.35)" stroke-width="0.7"/>
+    <!-- 主楼（中心摩天楼） -->
+    <rect x="108" y="20" width="32" height="140" fill="rgba(100,160,240,0.4)" stroke="rgba(120,180,255,0.55)" stroke-width="1"/>
+    <rect x="104" y="40" width="40" height="120" fill="rgba(90,150,230,0.35)" stroke="rgba(110,170,250,0.5)" stroke-width="0.8"/>
+    <polygon points="124,10 140,30 108,30" fill="rgba(120,180,255,0.5)" stroke="rgba(140,200,255,0.6)" stroke-width="0.8"/>
+    <!-- 右侧楼群 -->
+    <rect x="155" y="55" width="20" height="105" fill="rgba(70,120,200,0.35)" stroke="rgba(90,150,220,0.4)" stroke-width="0.7"/>
+    <rect x="178" y="40" width="28" height="120" fill="rgba(80,130,210,0.38)" stroke="rgba(100,160,230,0.45)" stroke-width="0.7"/>
+    <rect x="208" y="65" width="16" height="95" fill="rgba(60,100,180,0.3)"/>
+    <rect x="226" y="50" width="22" height="110" fill="rgba(75,120,200,0.32)"/>
+    <rect x="250" y="75" width="30" height="85" fill="rgba(55,95,170,0.28)"/>
+    <!-- 窗格 主楼 -->
+    <rect x="112" y="35" width="4" height="4" rx="0.5" fill="rgba(255,240,180,0.7)"/>
+    <rect x="120" y="35" width="4" height="4" rx="0.5" fill="rgba(255,240,180,0.5)"/>
+    <rect x="128" y="35" width="4" height="4" rx="0.5" fill="rgba(255,240,180,0.65)"/>
+    <rect x="112" y="45" width="4" height="4" rx="0.5" fill="rgba(255,240,180,0.4)"/>
+    <rect x="120" y="45" width="4" height="4" rx="0.5" fill="rgba(255,240,180,0.6)"/>
+    <rect x="128" y="45" width="4" height="4" rx="0.5" fill="rgba(255,240,180,0.5)"/>
+    <rect x="112" y="55" width="4" height="4" rx="0.5" fill="rgba(255,240,180,0.55)"/>
+    <rect x="120" y="55" width="4" height="4" rx="0.5" fill="rgba(255,240,180,0.35)"/>
+    <rect x="128" y="55" width="4" height="4" rx="0.5" fill="rgba(255,240,180,0.6)"/>
+    <!-- 窗格 右楼 -->
+    <rect x="182" y="50" width="3" height="3" rx="0.3" fill="rgba(255,240,180,0.5)"/>
+    <rect x="188" y="50" width="3" height="3" rx="0.3" fill="rgba(255,240,180,0.4)"/>
+    <rect x="182" y="58" width="3" height="3" rx="0.3" fill="rgba(255,240,180,0.55)"/>
+    <rect x="188" y="58" width="3" height="3" rx="0.3" fill="rgba(255,240,180,0.35)"/>
+    <!-- 月亮/太阳 -->
+    <circle cx="38" cy="28" r="12" fill="rgba(255,220,120,0.15)" stroke="rgba(255,220,120,0.3)" stroke-width="0.8"/>
+    <circle cx="38" cy="28" r="7" fill="rgba(255,200,80,0.25)"/>
+    <!-- 星星 -->
+    <circle cx="75" cy="15" r="1" fill="rgba(255,255,255,0.5)"/>
+    <circle cx="90" cy="22" r="0.8" fill="rgba(255,255,255,0.4)"/>
+    <circle cx="255" cy="20" r="1.1" fill="rgba(255,255,255,0.45)"/>
+    <circle cx="270" cy="32" r="0.7" fill="rgba(255,255,255,0.35)"/>
+    <!-- 地面光晕 -->
+    <rect x="0" y="150" width="280" height="10" fill="rgba(80,130,220,0.12)"/>
+    <!-- 飞机 -->
+    <g transform="translate(60,40) rotate(-10)">
+      <path d="M0 4 L12 0 L12 3 L4 4 L12 7 L12 8Z" fill="rgba(255,255,255,0.45)"/>
+    </g>
+  </svg>`,
+
+  giver: `<svg viewBox="0 0 280 160" fill="none" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <linearGradient id="gg1" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#2a1408"/>
+        <stop offset="100%" stop-color="#1a0c04"/>
+      </linearGradient>
+      <radialGradient id="gg2" cx="50%" cy="30%" r="60%">
+        <stop offset="0%" stop-color="rgba(240,160,60,0.2)"/>
+        <stop offset="100%" stop-color="transparent"/>
+      </radialGradient>
+    </defs>
+    <rect width="280" height="160" fill="url(#gg1)"/>
+    <rect width="280" height="160" fill="url(#gg2)"/>
+    <!-- 太阳 -->
+    <circle cx="140" cy="35" r="22" fill="rgba(255,200,60,0.12)" stroke="rgba(255,200,60,0.2)" stroke-width="1"/>
+    <circle cx="140" cy="35" r="14" fill="rgba(255,210,80,0.2)" stroke="rgba(255,210,80,0.35)" stroke-width="1"/>
+    <circle cx="140" cy="35" r="8" fill="rgba(255,220,100,0.35)"/>
+    <!-- 光芒 -->
+    <line x1="140" y1="8" x2="140" y2="2" stroke="rgba(255,210,80,0.4)" stroke-width="1.2"/>
+    <line x1="162" y1="15" x2="166" y2="11" stroke="rgba(255,210,80,0.3)" stroke-width="1"/>
+    <line x1="118" y1="15" x2="114" y2="11" stroke="rgba(255,210,80,0.3)" stroke-width="1"/>
+    <line x1="167" y1="35" x2="173" y2="35" stroke="rgba(255,210,80,0.35)" stroke-width="1"/>
+    <line x1="113" y1="35" x2="107" y2="35" stroke="rgba(255,210,80,0.35)" stroke-width="1"/>
+    <!-- 大树 -->
+    <line x1="140" y1="160" x2="140" y2="78" stroke="rgba(120,80,40,0.7)" stroke-width="5" stroke-linecap="round"/>
+    <line x1="140" y1="110" x2="120" y2="95" stroke="rgba(120,80,40,0.5)" stroke-width="3" stroke-linecap="round"/>
+    <line x1="140" y1="100" x2="158" y2="88" stroke="rgba(120,80,40,0.5)" stroke-width="2.5" stroke-linecap="round"/>
+    <!-- 树冠 -->
+    <circle cx="140" cy="65" r="28" fill="rgba(80,150,60,0.35)" stroke="rgba(100,180,70,0.4)" stroke-width="1"/>
+    <circle cx="118" cy="75" r="18" fill="rgba(70,140,55,0.3)" stroke="rgba(90,170,65,0.35)" stroke-width="0.8"/>
+    <circle cx="162" cy="73" r="20" fill="rgba(75,145,58,0.32)" stroke="rgba(95,175,68,0.38)" stroke-width="0.8"/>
+    <circle cx="130" cy="52" r="15" fill="rgba(85,160,65,0.35)" stroke="rgba(105,185,75,0.4)" stroke-width="0.8"/>
+    <circle cx="152" cy="55" r="16" fill="rgba(80,155,62,0.33)" stroke="rgba(100,180,72,0.38)" stroke-width="0.8"/>
+    <!-- 小人 -->
+    <g transform="translate(68,115)">
+      <circle cx="10" cy="4" r="4" fill="rgba(255,220,180,0.6)" stroke="rgba(255,200,160,0.5)" stroke-width="0.8"/>
+      <path d="M6 8 Q10 22 14 8" fill="rgba(200,140,80,0.5)" stroke="rgba(200,140,80,0.4)" stroke-width="0.8"/>
+      <line x1="3" y1="12" x2="0" y2="20" stroke="rgba(200,140,80,0.5)" stroke-width="1.2" stroke-linecap="round"/>
+      <line x1="17" y1="12" x2="20" y2="20" stroke="rgba(200,140,80,0.5)" stroke-width="1.2" stroke-linecap="round"/>
+      <line x1="8" y1="22" x2="5" y2="35" stroke="rgba(200,140,80,0.5)" stroke-width="1.5" stroke-linecap="round"/>
+      <line x1="12" y1="22" x2="15" y2="35" stroke="rgba(200,140,80,0.5)" stroke-width="1.5" stroke-linecap="round"/>
+      <!-- 举起的种子 -->
+      <circle cx="20" cy="8" r="3" fill="rgba(255,200,60,0.7)" stroke="rgba(255,180,40,0.6)" stroke-width="0.8"/>
+    </g>
+    <!-- 飘散的种子 -->
+    <g>
+      <circle cx="110" cy="90" r="2" fill="rgba(255,200,60,0.55)"/>
+      <circle cx="165" cy="82" r="1.8" fill="rgba(255,200,60,0.45)"/>
+      <circle cx="185" cy="100" r="1.5" fill="rgba(255,200,60,0.4)"/>
+      <circle cx="95" cy="108" r="1.6" fill="rgba(255,200,60,0.5)"/>
+      <circle cx="210" cy="88" r="1.3" fill="rgba(255,200,60,0.38)"/>
+      <!-- 绒毛线 -->
+      <line x1="110" y1="88" x2="113" y2="90" stroke="rgba(255,200,60,0.35)" stroke-width="0.6"/>
+      <line x1="108" y1="89" x2="110" y2="90" stroke="rgba(255,200,60,0.3)" stroke-width="0.6"/>
+    </g>
+    <!-- 远处麦田 -->
+    <path d="M0 135 Q70 125 140 135 Q210 145 280 133 L280 160 L0 160Z" fill="rgba(180,140,60,0.12)"/>
+    <path d="M0 145 Q60 138 120 145 Q180 152 240 145 Q260 142 280 145 L280 160 L0 160Z" fill="rgba(180,140,60,0.15)"/>
+  </svg>`,
+
+  nomad: `<svg viewBox="0 0 280 160" fill="none" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <linearGradient id="ng1" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#1a0832"/>
+        <stop offset="100%" stop-color="#0c041e"/>
+      </linearGradient>
+      <radialGradient id="ng2" cx="30%" cy="20%" r="50%">
+        <stop offset="0%" stop-color="rgba(180,80,200,0.2)"/>
+        <stop offset="100%" stop-color="transparent"/>
+      </radialGradient>
+    </defs>
+    <rect width="280" height="160" fill="url(#ng1)"/>
+    <rect width="280" height="160" fill="url(#ng2)"/>
+    <!-- 星空 -->
+    <circle cx="20" cy="15" r="1.3" fill="rgba(255,255,255,0.7)"/>
+    <circle cx="55" cy="8" r="0.9" fill="rgba(255,255,255,0.55)"/>
+    <circle cx="90" cy="20" r="1.1" fill="rgba(255,255,255,0.6)"/>
+    <circle cx="130" cy="6" r="0.8" fill="rgba(255,255,255,0.5)"/>
+    <circle cx="175" cy="14" r="1.2" fill="rgba(255,255,255,0.65)"/>
+    <circle cx="215" cy="7" r="0.9" fill="rgba(255,255,255,0.5)"/>
+    <circle cx="250" cy="18" r="1" fill="rgba(255,255,255,0.55)"/>
+    <circle cx="270" cy="10" r="0.8" fill="rgba(255,255,255,0.45)"/>
+    <circle cx="40" cy="35" r="0.7" fill="rgba(255,255,255,0.4)"/>
+    <circle cx="155" cy="28" r="0.9" fill="rgba(255,255,255,0.45)"/>
+    <circle cx="230" cy="35" r="0.7" fill="rgba(255,255,255,0.38)"/>
+    <!-- 银河带 -->
+    <path d="M0 45 Q70 30 140 48 Q210 66 280 40" stroke="rgba(180,150,255,0.1)" stroke-width="18" fill="none"/>
+    <!-- 荒原 -->
+    <path d="M0 110 Q50 100 100 108 Q150 116 200 105 Q240 97 280 108 L280 160 L0 160Z" fill="rgba(80,50,30,0.5)"/>
+    <path d="M0 122 Q60 115 120 122 Q180 129 240 118 Q260 114 280 120 L280 160 L0 160Z" fill="rgba(70,45,25,0.6)"/>
+    <!-- 公路 -->
+    <path d="M120 160 Q140 130 152 108 Q162 88 170 65" stroke="rgba(255,255,255,0.12)" stroke-width="12" fill="none"/>
+    <path d="M130 160 Q150 130 162 108 Q172 88 180 65" stroke="rgba(255,255,255,0.06)" stroke-width="12" fill="none"/>
+    <!-- 公路中线 -->
+    <path d="M126 155 Q143 132 154 112" stroke="rgba(255,255,255,0.18)" stroke-width="1.5" stroke-dasharray="6,5" fill="none"/>
+    <!-- 房车 -->
+    <g transform="translate(85,108)">
+      <!-- 车身 -->
+      <rect x="0" y="4" width="44" height="22" rx="3" fill="rgba(180,150,100,0.65)" stroke="rgba(200,170,120,0.55)" stroke-width="1"/>
+      <!-- 驾驶舱 -->
+      <rect x="30" y="2" width="14" height="16" rx="2" fill="rgba(160,130,85,0.7)" stroke="rgba(200,170,120,0.5)" stroke-width="0.8"/>
+      <!-- 车窗 -->
+      <rect x="33" y="5" width="8" height="8" rx="1" fill="rgba(150,210,255,0.2)" stroke="rgba(150,210,255,0.3)" stroke-width="0.5"/>
+      <rect x="5" y="8" width="10" height="8" rx="1" fill="rgba(150,210,255,0.15)" stroke="rgba(150,210,255,0.25)" stroke-width="0.5"/>
+      <rect x="18" y="8" width="10" height="8" rx="1" fill="rgba(150,210,255,0.15)" stroke="rgba(150,210,255,0.25)" stroke-width="0.5"/>
+      <!-- 轮子 -->
+      <circle cx="12" cy="26" r="6" fill="rgba(50,50,50,0.8)" stroke="rgba(100,100,100,0.5)" stroke-width="1"/>
+      <circle cx="12" cy="26" r="2.5" fill="rgba(120,120,120,0.6)"/>
+      <circle cx="36" cy="26" r="6" fill="rgba(50,50,50,0.8)" stroke="rgba(100,100,100,0.5)" stroke-width="1"/>
+      <circle cx="36" cy="26" r="2.5" fill="rgba(120,120,120,0.6)"/>
+      <!-- 车灯 -->
+      <circle cx="44" cy="14" r="2" fill="rgba(255,220,100,0.6)"/>
+    </g>
+    <!-- 远山剪影 -->
+    <path d="M0 105 L35 78 L70 92 L105 70 L145 85 L180 65 L215 80 L250 68 L280 76 L280 110 L0 110Z" fill="rgba(0,0,0,0.3)"/>
+    <!-- 极光 -->
+    <path d="M0 40 Q40 25 80 42 Q120 59 160 38 Q200 17 240 38 Q260 48 280 42" stroke="rgba(80,220,180,0.15)" stroke-width="8" fill="none"/>
+    <path d="M0 50 Q50 35 100 52 Q150 69 200 48 Q240 30 280 50" stroke="rgba(140,100,255,0.12)" stroke-width="6" fill="none"/>
+    <!-- 流星 -->
+    <line x1="200" y1="25" x2="185" y2="38" stroke="rgba(255,255,255,0.5)" stroke-width="1" stroke-linecap="round"/>
+    <line x1="200" y1="25" x2="196" y2="27" stroke="rgba(255,255,255,0.3)" stroke-width="2" stroke-linecap="round"/>
+  </svg>`
+};
+
+/* ── 开场插图卡片 SVG ── */
+const introCardSVGs = {
+  solo: resultIllus.solo,
+  ceo: resultIllus.ceo,
+  giver: resultIllus.giver,
+  nomad: resultIllus.nomad
+};
+
+/* ── 题目数据 ── */
+const questions = [
+  {
+    chapter:'CHAPTER 01', hint:'▸ 投射你对「安全感」和「环境」的潜意识需求',
+    question:'如果今天是你在这座喧嚣城市的最后一天，明天你将拥有一张单程票，去往一个绝对不会被打扰的地方开始新生活。你会选择在哪里落脚？',
+    options:[
+      { key:'A', text:'隐入山林：一栋带院子的小木屋，每天劈柴喂马，听雨声入眠，日出而作日落而息。', tag:'自然 · 平静 · 极简' },
+      { key:'B', text:'海边小镇：开一家不指望赚钱的小店，门口挂着风铃，每天坐在藤椅上看潮起潮落。', tag:'松弛 · 随性 · 自由流淌' },
+      { key:'C', text:'繁华都市的顶层：冷眼旁观车水马龙，只有你喜欢的现代艺术品和咖啡香，享受孤独的高效与精致。', tag:'秩序 · 掌控 · 边界感' },
+      { key:'D', text:'无尽的公路：一辆开往世界各地的房车，没有固定的目的地，四海为家，永远在路上。', tag:'自由 · 探索 · 旷野感' }
+    ]
+  },
+  {
+    chapter:'CHAPTER 02', hint:'▸ 投射你对「自我实现」和「时间主权」的定义',
+    question:'假设你已经获得了彻底的财富自由，且再也不需要向任何人证明自己优秀。当你每天自然醒来后，你最想把大把的时间「浪费」在什么事情上？',
+    options:[
+      { key:'A', text:'沉浸在一种纯粹的无用之美里：比如画画、写作、做木工、侍弄花草，只为了取悦自己。', tag:'心流 · 精神丰盈 · 内在创造' },
+      { key:'B', text:'陪伴在最重要的人身边：为他们做一顿烟火气满满的饭，或者仅仅是坐在一起聊些废话。', tag:'亲密关系 · 情感联结 · 生活底色' },
+      { key:'C', text:'成为一个静默的观察者或解答者：去钻研未知领域，或者帮助那些深陷泥潭的人，不求留名。', tag:'超越性 · 利他 · 生命厚度' },
+      { key:'D', text:'什么都不做：就只是发呆、散步、晒太阳，看着天花板上的光影移动，允许时间白白流逝。', tag:'松弛 · 反内卷 · 深度休整' }
+    ]
+  },
+  {
+    chapter:'CHAPTER 03', hint:'▸ 投射你对「关系维度」和「社交距离」的期待',
+    question:'在《人生海海》的漫长航行中，如果必须选择一种陪伴方式走完后半程，你会如何选择你船上的「同行者」？',
+    options:[
+      { key:'A', text:'唯一契合的灵魂：拥有一个互相懂对方沉默的伴侣，两人三餐四季，彼此就是全世界。', tag:'极致亲密 · 深度安全感' },
+      { key:'B', text:'闹腾但不越界的同频者：三五知己就在身边，随时可以串门喝酒、吐槽大笑。', tag:'轻松 · 有活力 · 支持性社交' },
+      { key:'C', text:'纯粹的非人类伙伴：养几只懂事或毛躁的猫狗，有安静的体温就够了。', tag:'简单 · 无条件 · 低消耗的爱' },
+      { key:'D', text:'一个人活成一支队伍：独自掌舵，偶尔在港口与人交谈，始终保持绝对的自我主权。', tag:'独立 · 绝对自由 · 清晰边界' }
+    ]
+  },
+  {
+    chapter:'CHAPTER 04', hint:'▸ 投射你对「生命哲学」和「自我内核」的终极期许',
+    question:'如果人生是一本书，当你翻到最后几页，回望这趟或波澜壮阔、或平淡如水的旅程时，你最希望自己内心涌上的总结是哪句话？',
+    options:[
+      { key:'A', text:'「我真切地爱过，也被热烈地爱过，这趟人间很温暖。」', tag:'情感圆满 · 感性主导' },
+      { key:'B', text:'「我体验了世间百态，看了无数的风景，这趟游戏我玩够本了。」', tag:'体验丰富 · 好奇心主导' },
+      { key:'C', text:'「我终于按照自己的意愿过完了一生，没有向世俗的眼光妥协过哪怕一次。」', tag:'自我实现 · 独立自主' },
+      { key:'D', text:'「虽然经历过许多风浪，但我最终原谅了一切，找到了内心的平静。」', tag:'和解平和 · 哲思疗愈' }
+    ]
+  }
+];
+
+const results = {
+  solo: {
+    type:'「海边摆渡人」', tagline:'独立经营者 · 海边的温柔守候者',
+    gradient:'linear-gradient(135deg, #0d2a1e 0%, #1a4a32 45%, #2d7a52 80%, #52b78a 100%)',
+    traits:['松弛感','自我边界','烟火气','不将就'],
+    desc:'你的内心住着一片静谧的海湾。不是逃避，而是清醒地选择了另一种秩序——用双手经营一方天地，用笑容接纳来来往往的缘分，用每一杯咖啡的香气对抗世界的嘈杂。\n\n你最深的渴望，不是功成名就，而是每天推开门时，知道这一切都是自己的。',
+    quote:'「不是所有的人都要去战场，有人留守港湾，也是一种英雄主义。」'
+  },
+  ceo: {
+    type:'「数字弄潮儿」', tagline:'忙碌CEO · 城市丛林的掌舵者',
+    gradient:'linear-gradient(135deg, #070f20 0%, #0d1f38 40%, #1d3d70 75%, #3a7ab8 100%)',
+    traits:['掌控感','目标感','秩序美','高效'],
+    desc:'你是那种在混乱中依然能看到棋局的人。数字和结果让你兴奋，因为那是你对世界施加影响力的语言。\n\n你最深的渴望，不是权力本身，而是创造出某种让你骄傲的东西，证明你来过这个世界、并且改变了什么。',
+    quote:'「我不是为了赢别人，是为了突破昨天的自己。」'
+  },
+  giver: {
+    type:'「播种的人」', tagline:'公益人 · 老师 · 世界的温柔修缮者',
+    gradient:'linear-gradient(135deg, #1a0c04 0%, #3a1c08 40%, #7a3a18 75%, #c07030 100%)',
+    traits:['利他心','生命厚度','联结感','超越性'],
+    desc:'你相信人和人之间的连接是这个世界最真实的东西。孩子们的笑脸、陌生人眼里的光、某个人因为你的出现而改变的轨迹——这些才是你真正的财富。\n\n你最深的渴望，是当你老了回头看，有一串被你温暖过的生命，就像星星一样散落在世界各处。',
+    quote:'「给予不会让我变得更少，只会让我更满。」'
+  },
+  nomad: {
+    type:'「永恒旅人」', tagline:'数字游民 · 自由灵魂的追风者',
+    gradient:'linear-gradient(135deg, #0c041e 0%, #1a0832 40%, #3a1065 75%, #7a30a8 100%)',
+    traits:['自由感','好奇心','独立性','旷野精神'],
+    desc:'你的心是一张没有终点的地图。不是因为找不到归宿，而是你早就明白，「在路上」本身就是你的家。每一个陌生的街角、每一种听不懂的语言，都让你更完整。\n\n你最深的渴望，是这辈子结束时，护照上的每一个戳，都是你活着的证据。',
+    quote:'「世界那么大，我都想看一看，然后骄傲地说——我都去过。」'
+  }
+};
+
+/* ══════════════════════
+   BG Canvas 粒子
+══════════════════════ */
+const bgCanvas = document.getElementById('bg-canvas');
+const bgCtx = bgCanvas.getContext('2d');
+let bgW, bgH, particles = [];
+let bgFrom = themes[0].bg, bgTo = themes[0].bg, bgBlend = 1;
+
+function resizeBg() { bgW = bgCanvas.width = window.innerWidth; bgH = bgCanvas.height = window.innerHeight; }
+
+function initParticles() {
+  particles = [];
+  for (let i = 0; i < 55; i++) {
+    particles.push({ x:Math.random()*bgW, y:Math.random()*bgH, r:Math.random()*1.4+0.3, vx:(Math.random()-.5)*.28, vy:(Math.random()-.5)*.28, a:Math.random()*.5+.15, da:(Math.random()-.5)*.004 });
+  }
+}
+
+function setTheme(idx, instant) {
+  bgFrom = bgTo;
+  bgTo = themes[idx].bg;
+  bgBlend = instant ? 1 : 0;
+}
+
+function lerpC(a, b, t) {
+  const h = c => [parseInt(c.slice(1,3),16),parseInt(c.slice(3,5),16),parseInt(c.slice(5,7),16)];
+  const [r1,g1,b1]=h(a),[r2,g2,b2]=h(b);
+  return `rgb(${Math.round(r1+(r2-r1)*t)},${Math.round(g1+(g2-g1)*t)},${Math.round(b1+(b2-b1)*t)})`;
+}
+
+function drawBg() {
+  if (bgBlend < 1) bgBlend = Math.min(1, bgBlend+.01);
+  const g = bgCtx.createLinearGradient(0,0,0,bgH);
+  for (let i=0;i<3;i++) g.addColorStop(i/2, lerpC(bgFrom[i], bgTo[i], bgBlend));
+  bgCtx.fillStyle = g;
+  bgCtx.fillRect(0,0,bgW,bgH);
+
+  particles.forEach(p => {
+    p.x+=p.vx; p.y+=p.vy; p.a+=p.da;
+    if(p.a<=.08||p.a>=.65) p.da*=-1;
+    if(p.x<0)p.x=bgW; if(p.x>bgW)p.x=0;
+    if(p.y<0)p.y=bgH; if(p.y>bgH)p.y=0;
+    bgCtx.save(); bgCtx.globalAlpha=p.a; bgCtx.fillStyle='#fff';
+    bgCtx.beginPath(); bgCtx.arc(p.x,p.y,p.r,0,Math.PI*2); bgCtx.fill(); bgCtx.restore();
+  });
+  requestAnimationFrame(drawBg);
+}
+
+/* ── Orb ── */
+function updateOrbs(idx) {
+  const v = document.getElementById('quiz-visual'); if(!v) return;
+  v.innerHTML='';
+  themes[idx].orbs.forEach((c,i) => {
+    const specs=[[110,110,'8%','10%',0],[80,80,'52%','5%',1.8],[65,65,'32%','28%',3.2]];
+    const [w,h,l,t,d]=specs[i];
+    const el=document.createElement('div'); el.className='vis-orb';
+    el.style.cssText=`width:${w}px;height:${h}px;left:${l};top:${t};background:${c};animation-delay:${d}s`;
+    v.appendChild(el);
+  });
+}
+
+/* ══════════════════════
+   Audio
+══════════════════════ */
+let audioOn=false, audioCtx=null;
+
+function initAudio() { if(!audioCtx) audioCtx=new(window.AudioContext||window.webkitAudioContext)(); }
+function playTone(f=440,type='sine',dur=.18,vol=.07) {
+  if(!audioOn||!audioCtx) return;
+  try{
+    const o=audioCtx.createOscillator(), g=audioCtx.createGain();
+    o.connect(g); g.connect(audioCtx.destination);
+    o.frequency.setValueAtTime(f,audioCtx.currentTime); o.type=type;
+    g.gain.setValueAtTime(vol,audioCtx.currentTime);
+    g.gain.exponentialRampToValueAtTime(.001,audioCtx.currentTime+dur);
+    o.start(); o.stop(audioCtx.currentTime+dur);
+  }catch(e){}
+}
+function playSelect() { playTone(660,'sine',.12,.05); setTimeout(()=>playTone(880,'sine',.1,.03),80); }
+function playPage() { playTone(330,'sine',.2,.04); }
+function playResult() { [330,440,550,660].forEach((f,i)=>setTimeout(()=>playTone(f,'sine',.25,.04),i*110)); }
+function toggleAudio() {
+  initAudio(); audioOn=!audioOn;
+  document.getElementById('audio-btn').classList.toggle('on',audioOn);
+  if(audioOn) playTone(440,'sine',.15,.06);
+}
+
+/* ══════════════════════
+   Screen Switch
+══════════════════════ */
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach(s=>s.classList.add('hidden'));
+  document.getElementById(id).classList.remove('hidden');
+}
+function transitionTo(id, cb) {
+  playPage();
+  const from=document.querySelector('.screen:not(.hidden)');
+  if(!from){showScreen(id);if(cb)cb();return;}
+  from.style.opacity='0'; from.style.transform='translateY(-10px)';
+  setTimeout(()=>{
+    from.classList.add('hidden'); from.style.opacity=''; from.style.transform='';
+    showScreen(id); if(cb)cb();
+  },320);
+}
+
+/* ══════════════════════
+   Game
+══════════════════════ */
+let curQ=0, answers=[];
+const ansMap={A:0,B:1,C:2,D:3};
+
+function startGame() {
+  initAudio(); audioOn=true;
+  document.getElementById('audio-btn').classList.add('on');
+  curQ=0; answers=[];
+  setTheme(0,false);
+  transitionTo('screen-quiz',()=>renderQ(true));
+}
+
+function renderQ(first) {
+  const q=questions[curQ];
+  document.getElementById('q-num').textContent=q.chapter;
+  document.getElementById('q-count').textContent=`${curQ+1} / 4`;
+  document.getElementById('prog-fill').style.width=`${curQ*25}%`;
+  document.getElementById('q-hint').textContent=q.hint;
+  document.getElementById('q-text').textContent=q.question;
+  updateOrbs(curQ);
+
+  const wrap=document.getElementById('options-wrap');
+  wrap.innerHTML='';
+  q.options.forEach((opt,i)=>{
+    const btn=document.createElement('button');
+    btn.className='opt-btn'; btn.style.opacity='0'; btn.style.transform='translateY(8px)';
+    btn.innerHTML=`<span class="opt-key">${opt.key}</span>${opt.text}<span class="opt-tag">${opt.tag}</span>`;
+    btn.onclick=e=>selectOpt(opt.key,btn,e);
+    wrap.appendChild(btn);
+    setTimeout(()=>{
+      btn.style.transition='opacity .32s ease, transform .32s ease';
+      btn.style.opacity='1'; btn.style.transform='translateY(0)';
+    },i*75);
+  });
+  document.getElementById('screen-quiz').scrollTo({top:0,behavior:first?'auto':'smooth'});
+}
+
+function selectOpt(key,btn,evt) {
+  document.querySelectorAll('.opt-btn').forEach(b=>b.classList.remove('selected'));
+  btn.classList.add('selected'); playSelect();
+  if(evt){
+    const r=document.createElement('div'); r.className='ripple-el';
+    r.style.left=`${evt.clientX-btn.getBoundingClientRect().left}px`;
+    r.style.top=`${evt.clientY-btn.getBoundingClientRect().top}px`;
+    btn.appendChild(r); setTimeout(()=>r.remove(),600);
+  }
+  answers.push(key);
+  setTimeout(()=>{
+    curQ++;
+    if(curQ<questions.length){
+      document.getElementById('prog-fill').style.width=`${curQ*25}%`;
+      setTheme(curQ,false);
+      const inner=document.querySelector('.quiz-inner');
+      inner.style.opacity='0'; inner.style.transition='opacity .22s';
+      setTimeout(()=>{ renderQ(false); inner.style.opacity='1'; },220);
+    } else {
+      document.getElementById('prog-fill').style.width='100%';
+      transitionTo('screen-loading');
+      setTimeout(()=>showResult(),2200);
+    }
+  },520);
+}
+
+function calcResult() {
+  const score={solo:0,ceo:0,giver:0,nomad:0};
+  const matrix=[
+    ['solo','solo','ceo','nomad'],
+    ['solo','giver','giver','nomad'],
+    ['giver','solo','solo','nomad'],
+    ['giver','nomad','ceo','solo'],
+  ];
+  answers.forEach((a,i)=>score[matrix[i][ansMap[a]]]++);
+  return Object.entries(score).sort((a,b)=>b[1]-a[1])[0][0];
+}
+
+function showResult() {
+  const type=calcResult(), r=results[type];
+  setTheme(4,false); playResult();
+
+  document.getElementById('res-inner').innerHTML=`
+    <div class="res-label">✦ 你的人生海海愿景 ✦</div>
+    <div class="res-type">${r.type}</div>
+    <div class="res-tagline">${r.tagline}</div>
+    <div class="res-card">
+      <div class="res-card-inner">
+        <div class="res-card-bg" style="background:${r.gradient}"></div>
+        <div class="res-card-overlay"></div>
+        <div class="res-card-svg">${resultIllus[type]}</div>
+      </div>
+    </div>
+    <div class="res-traits">${r.traits.map(t=>`<span class="res-trait">${t}</span>`).join('')}</div>
+    <div class="res-desc">${r.desc.replace(/\n\n/g,'<br><br>')}</div>
+    <div class="res-quote"><p>${r.quote}</p></div>
+    <div class="res-footer">
+      <div class="res-footer-t">何时开启<br>你的第二人生</div>
+      <div class="res-footer-s">—— 人生海海 ——</div>
+      <button class="btn-restart" onclick="restartGame()">重新启航</button>
+    </div>
+  `;
+  transitionTo('screen-result');
+}
+
+function restartGame() {
+  curQ=0; answers=[];
+  setTheme(0,false);
+  transitionTo('screen-intro');
+}
+
+/* ── Init ── */
+window.addEventListener('resize',()=>{resizeBg();});
+resizeBg(); initParticles(); drawBg();
+</script>
+</body>
+</html>
